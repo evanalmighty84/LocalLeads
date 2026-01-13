@@ -1,0 +1,345 @@
+require("dotenv").config();
+const fs = require("fs");
+const fsp = require("fs/promises");
+const path = require("path");
+const pool = require("./db");
+const { chromium } = require("playwright");
+
+const {
+    pickAndOpenDetail,
+    scrapeWirelessDetail,
+    scrapeBasicResult,
+    scrapePhoneLinks,
+} = require("./scrapeHelpers");
+const { solveTurnstile } = require("./solveTurnstileWith2Captcha");
+
+// ------------------- Clubhouse Links Terminal Colors -------------------
+const c = {
+    reset: "\x1b[0m",
+    bold: (t) => `\x1b[1m${t}\x1b[0m`,
+    blue: (t) => `\x1b[38;2;102;197;255m${t}\x1b[0m`,   // light blue
+    pink: (t) => `\x1b[38;2;255;105;180m${t}\x1b[0m`,   // pink
+    orange: (t) => `\x1b[38;2;255;165;0m${t}\x1b[0m`,   // orange
+    gradient: (t) => {
+        const colors = [
+            [102, 197, 255], // blue
+            [255, 105, 180], // pink
+            [255, 165, 0],   // orange
+        ];
+        return (
+            t.split("")
+                .map((ch, i) => {
+                    const step = Math.floor((i / t.length) * (colors.length - 1));
+                    const [r, g, b] = colors[step];
+                    return `\x1b[38;2;${r};${g};${b}m${ch}`;
+                })
+                .join("") + c.reset
+        );
+    },
+};
+
+// ------------------- Helper functions -------------------
+function formatNextdoorInfo(leadId, name, description, leadType) {
+    const cleanDesc = (description || "").replace(/\s+/g, " ").trim();
+    const typeLabel = leadType
+        ? c.bold(c.orange(leadType.toUpperCase()))
+        : "UNKNOWN";
+
+    return `
+${c.gradient("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")}
+👤  Lead Name: ${c.pink(name || "Unknown")}
+💬  ${c.blue(cleanDesc)}
+🏷️  Type: ${typeLabel}
+🆔  Lead ID: ${c.orange(leadId)}
+${c.gradient("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")}
+`;
+}
+
+// Match a professional in DB
+async function findMatchingProfessional(city, lead_type) {
+    const cityNorm = city?.trim().toLowerCase();
+    const typeNorm = lead_type?.trim().toLowerCase();
+
+    const { rows: users } = await pool.query(`
+        SELECT id, name, phone_number, company_name, industry, subscribed_areas
+        FROM users
+        WHERE text_queue_enabled = true
+          AND phone_number IS NOT NULL
+    `);
+
+    for (const user of users) {
+        const industryMatch =
+            Array.isArray(user.industry) &&
+            user.industry.some((ind) => ind && ind.toLowerCase() === typeNorm);
+
+        const cityMatch =
+            Array.isArray(user.subscribed_areas) &&
+            user.subscribed_areas.some((a) => a && a.toLowerCase() === cityNorm);
+
+        const stateMatch =
+            user.state &&
+            state &&
+            user.state.toLowerCase() === state.toLowerCase();
+
+        if (industryMatch && cityMatch && stateMatch) {
+            return {
+                company_name: user.company_name || null,
+                professionalNumberToCall: user.phone_number,
+            };
+        }
+    }
+
+
+    return null;
+}
+
+// Insert into DB
+async function insertFamilyTreeNow({
+                                       lead_id,
+                                       author,
+                                       location,
+                                       description,
+                                       phones = [],              // full list (strings OR {number,type})
+                                       email,
+                                       physical_address,
+                                       city,
+                                       state,
+                                       lead_type,
+                                   }) {
+    try {
+        // Normalize phones to an array of strings
+        const phoneStrings = (phones || []).map(p => {
+            if (!p) return null;
+            if (typeof p === 'string') return p;
+            if (typeof p === 'object' && p.number) return String(p.number);
+            return null;
+        }).filter(Boolean);
+
+        // Choose a "primary" phone to store in the single phone column
+        const primaryPhone =
+            phoneStrings.find(n => /(^|\b)(cell|mobile|wireless)(\b|$)/i.test(n)) ||
+            phoneStrings[0] || null;
+
+        // 🔎 Match a professional by industry + city from *users* table
+        const { rows: pros } = await pool.query(`
+      SELECT id, name, phone_number, company_name, industry, subscribed_areas
+      FROM users
+      WHERE text_queue_enabled = true
+        AND phone_number IS NOT NULL
+    `);
+
+        const cityNorm = city?.trim().toLowerCase();
+        const typeNorm = lead_type?.trim().toLowerCase();
+
+        let match = null;
+        for (const u of pros) {
+            const industryOK = Array.isArray(u.industry)
+                && u.industry.some(ind => ind && ind.toLowerCase() === typeNorm);
+
+            const cityOK = Array.isArray(u.subscribed_areas)
+                && u.subscribed_areas.some(a => a && a.toLowerCase() === cityNorm);
+
+            if (industryOK && cityOK) {
+                match = {
+                    company_name: u.company_name || null,
+                    professionalNumberToCall: u.phone_number || null,
+                };
+                break;
+            }
+        }
+
+        console.log('🧠 Inserting into familytreenow with data:', {
+            lead_id, author, city, state, primaryPhone, phoneStrings
+        });
+
+        const res = await pool.query(
+            `
+  INSERT INTO familytreenow
+  (lead_id, author, location, description, phone, email,
+   physical_address, city, lead_type, company_name,
+   professionalnumbertocall, phones, state)
+  VALUES
+  ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+  RETURNING id;
+  `,
+            [
+                lead_id || null,
+                author || null,
+                location || null,
+                description || null,
+                primaryPhone || null,
+                email || null,
+                physical_address || null,
+                city || null,
+                lead_type || null,
+                match ? match.company_name : null,
+                match ? match.professionalNumberToCall : null,
+                phoneStrings.length ? phoneStrings : null,
+                state || null,
+            ]
+        );
+
+        console.log(`✅ DB insert success → familytreenow.id = ${res.rows[0].id}`);
+
+
+        if (match) {
+            console.log(
+
+                `📇 Saved lead for ${lead_type || 'UNKNOWN'} in ${city || 'UNKNOWN'} — ` +
+                `matched ${match.company_name} (${match.professionalNumberToCall}).`
+            );
+        } else {
+            console.log(
+                `💾 Saved lead for ${lead_type || 'UNKNOWN'} in ${city || 'UNKNOWN'} — no matching professional.`
+            );
+        }
+    } catch (err) {
+        console.error("❌ DB Insert failed:", err.message || err);
+    }
+}
+
+
+// ------------------- MAIN SCRIPT -------------------
+(async () => {
+    console.log("🚀 Script started...");
+    const WS = process.env.MULTILOGIN_WS;
+    console.log(`🔍 Checking MULTILOGIN_WS = ${WS ? "✅ found" : "❌ missing"}`);
+
+    if (!WS) {
+        console.error("❌ MULTILOGIN_WS not set.");
+        process.exit(1);
+    }
+
+    console.log("🔌 Connecting to Multilogin CDP...");
+    const browser = await chromium.connectOverCDP(WS).catch((e) => {
+        console.error("⚠️ Could not connect:", e.message);
+        process.exit(1);
+    });
+
+    const context = browser.contexts()[0];
+    const page = context.pages()[0] || (await context.newPage());
+    await page.bringToFront();
+    console.log("✅ Connected. Continuing scrape setup...\n");
+
+    // Fetch leads
+    console.log("🧩 Fetching latest Nextdoor leads from database...");
+    const { rows: leads } = await pool.query(`
+        SELECT id, author AS name, city, state, lead_type, description, location
+        FROM nextdoor_messages
+        ORDER BY timestamp DESC
+        LIMIT 5;
+    `);
+
+    if (!leads.length) {
+        console.warn("⚠️ No leads found in nextdoor_messages. Exiting early.");
+        await browser.close();
+        process.exit(0);
+    }
+
+    console.log(`📋 Found ${leads.length} lead(s).\n`);
+
+    // Scrape loop
+    for (const lead of leads) {
+        const { id, name, city, state, description, lead_type, location } = lead;
+
+        console.log(formatNextdoorInfo(id, name, description, lead_type));
+
+
+        const [first, ...rest] = (name || "").split(" ");
+        const last = rest.join(" ");
+        const searchUrl = `https://www.familytreenow.com/search/genealogy/results?first=${encodeURIComponent(first)}&last=${encodeURIComponent(last)}&citystatezip=${encodeURIComponent(`${city}, ${state}`)}`;
+
+        console.log(`🔍 Navigating to ${searchUrl}`);
+        await page.evaluate((u) => (window.location.href = u), searchUrl);
+        await page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 90000 }).catch(() => {});
+        await page.waitForTimeout(4000);
+
+        // Look for detail link
+        const forcedNav = await page.evaluate(() => {
+            const sel = [
+                'a[href*="/record/"]',
+                'a[href*="/search/people/results?rid="]',
+                'a[href*="rid="]',
+                'a[href*="/search/people/detail"]',
+                "a.btn-success.detail-link",
+            ];
+            for (const s of sel) {
+                const a = document.querySelector(s);
+                if (a && a.href) return a.href;
+            }
+            return null;
+        });
+// at home with high internet this probably works fine like 2.0 did
+        /*if (forcedNav) {
+            console.log(`➡️ Found record link. Navigating...`);
+            await page.evaluate((u) => (window.location.href = u), forcedNav);
+            await page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+            await page.waitForTimeout(2000);
+        } else {
+            console.log("⚠️ No detail link found — trying pickAndOpenDetail()");
+            await pickAndOpenDetail(page, "").catch(() => {});
+        }*/
+
+        if (forcedNav) {
+            console.log(`➡️ Found record link. Navigating safely...`);
+            await Promise.all([
+                page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 90000 }).catch(() => {}),
+                page.evaluate((u) => { window.location.href = u; }, forcedNav),
+            ]);
+
+            // wait for full load + network to settle (helps slower proxies)
+            await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+            await page.waitForTimeout(2000);
+        } else {
+            console.log("⚠️ No detail link found — trying pickAndOpenDetail()");
+            await pickAndOpenDetail(page, "").catch(() => {});
+        }
+
+
+        console.log("📞 Scraping phone links...");
+        const phones = await scrapePhoneLinks(page).catch(() => []);
+
+        if (phones.length) {
+            console.log(`✅ Found ${phones.length} phone links.`);
+            await insertFamilyTreeNow({
+                lead_id: id,
+                author: name,
+                location,
+                description,
+                phones,
+                city,
+                state,
+                lead_type,
+            });
+            continue;
+        }
+
+        console.log("📞 No phone links — running deeper scrape...");
+        const detail = await scrapeWirelessDetail(page).catch(() => ({}));
+        const allPhones = [...(detail.phones || []), ...(detail.mobile_phones || [])];
+        await insertFamilyTreeNow({
+            lead_id: id,
+            author: name,
+            location,
+            description,
+            phones: allPhones,
+            email: detail.email || null,
+            physical_address: detail.address || null,
+            city,
+            state,
+            lead_type,
+        });
+
+        await fsp.writeFile(
+            `ftn_output_${id}.json`,
+            JSON.stringify({ name, city, result: detail }, null, 2)
+        );
+
+        console.log(`💾 Saved result for ${name} (${city})`);
+        await page.waitForTimeout(2500);
+    }
+
+    console.log("✅ Done — all leads processed and stored.\n");
+    await browser.close();
+    process.exit(0);
+})();
