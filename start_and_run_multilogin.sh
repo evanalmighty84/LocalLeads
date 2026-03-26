@@ -40,6 +40,6 @@ export MULTILOGIN_WS="$ws"
 
 # ---- Step 4. Run your Node script ----
 #NODE_SCRIPT="industryEnrichmentGetLeadPhones/getPhones5starpaintingenrichment.js"
-NODE_SCRIPT="./getLeadPhones7.0.js"
+NODE_SCRIPT="./getLeadPhones9.0.js"
 echo "▶️ Running Node script with MULTILOGIN_WS..."
 node "$NODE_SCRIPT"

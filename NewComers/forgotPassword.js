@@ -17,4 +17,4 @@ function encryptPassword(password) {
     return iv.toString('hex') + ':' + encrypted;
 }
 
-console.log(encryptPassword("Affordable24!"));
+console.log(encryptPassword("ACReliableConstruction24!"));

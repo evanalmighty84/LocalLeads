@@ -327,39 +327,83 @@ async function insertFamilyTreeNow({
         browser = await chromium.connectOverCDP(WS);
 
         context = browser.contexts()[0] || await browser.newContext();
-        page = context.pages()[0] || await context.newPage();
-    } else {
-        console.log("🌐 Using REAL Google Chrome (local)");
+        page = await context.newPage()
+    }  else {
+        console.log("🌐 Launching REAL Chrome with residential HTTP proxy (fresh profile)");
 
-        const userDataDir =
-            "/Users/williamligon/Library/Application Support/Google/Chrome/Profile 10";
-// 👆 this MUST be the profile folder that corresponds to evanalmighty84
+        // Always use a fresh profile to avoid Chrome corruption
+        const userDataDir = `/tmp/chrome-automation-${Date.now()}`;
 
-        context = await chromium.launchPersistentContext(userDataDir, {
-            channel: "chrome",
+        browser = await chromium.launchPersistentContext(userDataDir, {
+            channel: "chrome",          // REAL Chrome
             headless: false,
             viewport: null,
-            locale: "en-US",
-            timezoneId: "America/Chicago",
+
+            proxy: {
+                // ⚠️ MUST be HTTP or HTTPS (NOT socks5)
+                server: "http://206.206.91.224:6014",
+                username: "smart-y63un4w88laj",
+                password: "4cfTd3peT4OnzGNt",
+            },
+
             args: [
-                "--no-proxy-server",
                 "--disable-blink-features=AutomationControlled",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-background-networking",
+                "--disable-background-timer-throttling",
+                "--disable-renderer-backgrounding",
             ],
         });
 
+        context = browser;
         page = context.pages()[0] || await context.newPage();
+        await page.bringToFront();
 
+        console.log("✅ Real Chrome launched WITH residential HTTP proxy");
     }
 
-    await page.bringToFront();
+    await page.goto("https://ipinfo.io/json", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+    });
 
-    console.log("✅ Browser ready.");
+    console.log(await page.textContent("body"));
 
-    // 🧊 Warm-up Phase — simulate a human browsing FamilyTreeNow before scraping
-    console.log("🔥 Warming up FamilyTreeNow profile...");
-    await page.goto("https://www.familytreenow.com", { waitUntil: "domcontentloaded" });
 
-// Ensure the page is fully loaded
+
+    console.log("🌱 Starting warm-up from ClubhouseLinks");
+
+// Step 1: Start at your own site
+    await page.goto("https://www.clubhouselinks.com", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+    });
+
+// Light human dwell
+    await page.waitForTimeout(3000 + Math.random() * 2000);
+
+// Gentle scroll
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(1200);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(1500);
+
+
+// Step 2: Transition naturally to FTN
+    console.log("➡️ Navigating to FamilyTreeNow");
+    await page.goto("https://www.familytreenow.com", {
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+    });
+
+// Let FTN settle
+
+    console.log("🔥 Warm-up complete — entering scrape loop");
+
+
+// Light dwell only
+    await page.waitForTimeout(5000 + Math.random() * 3000);
     await page.waitForSelector("body", { timeout: 15000 }).catch(() => {});
     console.log("🧭 Homepage loaded — starting human-like scrolling...");
 
@@ -384,7 +428,8 @@ async function insertFamilyTreeNow({
     console.log(`💤 Letting the profile sit idle for ${(idleTime / 1000).toFixed(1)}s...`);
     await page.waitForTimeout(idleTime);
 
-    console.log("✅ Warm-up complete. Proceeding to first search...\n");
+
+
 
 
     // Fetch leads
@@ -402,18 +447,16 @@ async function insertFamilyTreeNow({
             lead_type
         FROM nextdoor_messages
 
-        WHERE
-            lead_type ILIKE '%power_washing%'
-           OR lead_type ILIKE '%windows%'
-           OR lead_type ILIKE '%fencing%'
+   /*     WHERE (
+            lead_type ILIKE '%hvac%'
+            OR lead_type ILIKE '%electrician%'
            OR lead_type ILIKE '%plumber%'
-           OR lead_type ILIKE '%general_contractor%'
-           OR lead_type ILIKE '%roofer%'
-
-          AND state = 'TX'
-        AND enrichment = false
+            )
+          AND state = 'VA'
+*/
+        WHERE enrichment = false
         ORDER BY timestamp DESC
-            LIMIT 100;
+            LIMIT 300;
 
 
     `);
@@ -634,11 +677,11 @@ async function insertFamilyTreeNow({
     }
 
     console.log("✅ Done — all leads processed and stored.\n");
-    await browser.close();
+   // await browser.close();
     process.exit(0);
 
 
     console.log("✅ Done — all leads processed and stored.");
-    await browser.close();
+  //  await browser.close();
     process.exit(0);
 })();

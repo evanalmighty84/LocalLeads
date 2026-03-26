@@ -1,0 +1,149 @@
+[
+  {
+    "name": "Alex Platacis",
+    "company_name": "Advanced Data Systems",
+    "phone": "14692471678",
+    "email": "alex@pccads.com",
+    "industry_guess": "Computer Programming"
+  },
+  {
+    "name": "Nedim Saul",
+    "company_name": "Oppenheimer & Co Inc",
+    "phone": "13109931163",
+    "email": "nedimsaul@gmail.com",
+    "industry_guess": "Financial Advisor"
+  },
+  {
+    "name": "Mark Jett",
+    "company_name": "Jett Insurance",
+    "phone": "14692776007",
+    "email": "mark@jettinsurance.com",
+    "industry_guess": "Property and Casualty Insurance"
+  },
+  {
+    "name": "Terri Pescatore",
+    "company_name": "Coldwell Banker A Tax",
+    "phone": "12144173621",
+    "email": "tprealtor@hotmail.com",
+    "industry_guess": "Residential Real Estate"
+  },
+  {
+    "name": "Al Hewitt",
+    "company_name": "Premier Nationwide Lending",
+    "phone": "19728245425",
+    "email": "ahewitt@pnlending.com",
+    "industry_guess": "Mortgage Loans"
+  },
+  {
+    "name": "Suzanne Johns",
+    "company_name": "Dallas Real Estate Investments",
+    "phone": "19726396396",
+    "email": "sj@DallasREI.com",
+    "industry_guess": "Real Estate Investment"
+  },
+  {
+    "name": "Noreen Savage",
+    "company_name": "GNS Solutions",
+    "phone": "12155691310",
+    "email": "noreensavage62@gmail.com",
+    "industry_guess": "Energy Consultant"
+  },
+  {
+    "name": "Ryan Hildebrandt",
+    "company_name": "The UPS Store",
+    "phone": "14696932143",
+    "email": "owner6058@theupsstore.com",
+    "industry_guess": "Printer"
+  },
+  {
+    "name": "Mark Littlejohn",
+    "company_name": "Tri Mark Home Construction, LLC",
+    "phone": "19723309798",
+    "email": "mark@trimarkhome.com",
+    "industry_guess": "Home Improvements"
+  },
+  {
+    "name": "Marcelo Gonzalez",
+    "company_name": "Wash Broz Company",
+    "phone": "19726746916",
+    "email": "washbrozcompany@gmail.com",
+    "industry_guess": "Power Washing"
+  },
+  {
+    "name": "Evan Ligon",
+    "company_name": "Club House Links",
+    "phone": "12145489175",
+    "email": "evan.ligon@clubhouselinks.com",
+    "industry_guess": "Web Development"
+  },
+  {
+    "name": "Ben Hadad",
+    "company_name": "Novastar Construction",
+    "phone": "14436313218",
+    "email": "ben@novastarconstruction.pro",
+    "industry_guess": "Remodeling Contractor"
+  },
+  {
+    "name": "Whitney Pease",
+    "company_name": "Curis Functional Health",
+    "phone": "19726089966",
+    "email": "Wpease@gocuris.com",
+    "industry_guess": "Chiropractor"
+  },
+  {
+    "name": "Andy Bush",
+    "company_name": "Ledger Sense Bookkeeping",
+    "phone": "12148981811",
+    "email": "Andy@LedgerSenseBookkeeping.com",
+    "industry_guess": "Bookkeeper"
+  },
+  {
+    "name": "George Palmer IV",
+    "company_name": "423 Roofing and Construction",
+    "phone": "12149140550",
+    "email": "george@423-roofing.com",
+    "industry_guess": "Roofing Contractor"
+  },
+  {
+    "name": "Adam Remington",
+    "company_name": "CORNERSTONE POWER SOLUTIONS",
+    "phone": "14694508563",
+    "email": "adam@cornerstonepowersolutions.com",
+    "industry_guess": "Generators"
+  },
+  {
+    "name": "Crystal Stroessner",
+    "company_name": "Crystal River Lending",
+    "phone": "14693609223",
+    "email": "crystal@crystalriverlending.com",
+    "industry_guess": "Commercial Lending"
+  },
+  {
+    "name": "Roy Cook",
+    "company_name": "No Sweat Experts Air Conditioning and Heating Professionals",
+    "phone": "19722928831",
+    "email": "service@nosweatexperts.com",
+    "industry_guess": "HVAC"
+  },
+  {
+    "name": "Mike Eyman",
+    "company_name": "Nimble Restoration Services",
+    "phone": "14694224106",
+    "email": "mike@yourroofologist.com",
+    "industry_guess": "Restoration Damage and Cleanup"
+  },
+  {
+    "name": "Tad Unumb",
+    "company_name": "T Tracy Development",
+    "phone": "19725333233",
+    "email": "tadunumb@gmail.com",
+    "industry_guess": "Real Estate Development"
+  },
+  {
+    "name": "Sandhya Jindal",
+    "company_name": "Jindal CPA Firm",
+    "phone": "15055522470",
+    "email": "services@jindalcpa.com",
+    "industry_guess": "C.P.A."
+  }
+]
